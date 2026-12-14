@@ -64,6 +64,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Locale
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
@@ -80,6 +81,157 @@ private const val KEY_FAV_ONLY = "favOnly"
 private val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 private val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 private val PARENT = ConstraintLayout.LayoutParams.PARENT_ID
+
+// ===================== LANGUAGES (Kazakh, Russian, English) =====================
+
+// Language is chosen automatically from the phone (kk / ru / en, otherwise English),
+// and the user can change it on the About screen. The choice is saved in SharedPreferences.
+object Lang {
+    private const val PREFS = "geekshop_prefs"
+    private const val KEY_LANG = "language"
+
+    // "kk", "ru" or "en"
+    var code: String = "en"
+        private set
+
+    fun init(ctx: Context) {
+        val saved = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_LANG, null)
+        code = saved ?: when (Locale.getDefault().language) {
+            "kk" -> "kk"
+            "ru" -> "ru"
+            else -> "en"
+        }
+    }
+
+    fun set(ctx: Context, newCode: String) {
+        code = newCode
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { putString(KEY_LANG, newCode) }
+    }
+
+    // Returns the text for the current language. Arguments fill %s / %d placeholders.
+    fun t(key: String, vararg args: Any): String {
+        val row = STRINGS[key] ?: return key
+        val text = when (code) {
+            "kk" -> row[0]
+            "ru" -> row[1]
+            else -> row[2]
+        }
+        return if (args.isEmpty()) text else String.format(text, *args)
+    }
+
+    // Every user-visible text: [Kazakh, Russian, English]
+    private val STRINGS: Map<String, Array<String>> = mapOf(
+        // tabs
+        "tab_catalog" to arrayOf("Каталог", "Каталог", "Catalog"),
+        "tab_cart" to arrayOf("Себет", "Корзина", "Cart"),
+        "tab_orders" to arrayOf("Тапсырыстар", "Заказы", "Orders"),
+        "tab_about" to arrayOf("Ақпарат", "О нас", "About"),
+        // common
+        "save" to arrayOf("Сақтау", "Сохранить", "Save"),
+        "cancel" to arrayOf("Болдырмау", "Отмена", "Cancel"),
+        "close" to arrayOf("Жабу", "Закрыть", "Close"),
+        "no_app" to arrayOf("Бұл әрекетке қолданба табылмады", "Нет приложения для этого действия", "No app found for this action"),
+        // main / detail screens
+        "select_product" to arrayOf("Тауарды таңдаңыз", "Выберите товар", "Select a product"),
+        "product_not_found" to arrayOf("Тауар табылмады", "Товар не найден", "Product not found"),
+        "product_title" to arrayOf("Тауар", "Товар", "Product"),
+        // catalog
+        "search_hint" to arrayOf("🔍 Іздеу", "🔍 Поиск", "🔍 Search"),
+        "fav_showing" to arrayOf("♥ Таңдаулылар көрсетілуде (барлығын көру үшін басыңыз)", "♥ Показаны избранные (нажмите, чтобы показать все)", "♥ Showing favorites (tap to show all)"),
+        "fav_show" to arrayOf("♡ Таңдаулыларды көрсету (%d)", "♡ Показать избранное (%d)", "♡ Show favorites (%d)"),
+        "no_products" to arrayOf("Тауар табылмады", "Товары не найдены", "No products found"),
+        "no_favorites" to arrayOf("Таңдаулылар әлі жоқ. Тауарға ♡ басыңыз.", "Избранного пока нет. Нажмите ♡ у товара.", "No favorites yet. Tap ♡ on a product to add it."),
+        "menu_edit" to arrayOf("✏️ Өңдеу", "✏️ Редактировать", "✏️ Edit"),
+        "menu_delete" to arrayOf("🗑 Жою", "🗑 Удалить", "🗑 Delete"),
+        // product form
+        "form_new" to arrayOf("Жаңа тауар", "Новый товар", "New product"),
+        "form_edit" to arrayOf("Тауарды өңдеу", "Редактирование товара", "Edit product"),
+        "f_name" to arrayOf("Атауы *", "Название *", "Name *"),
+        "f_emoji" to arrayOf("Эмодзи (мысалы 🦸)", "Эмодзи (например 🦸)", "Emoji (e.g. 🦸)"),
+        "f_category" to arrayOf("Санаты (мысалы Аниме)", "Категория (например Аниме)", "Category (e.g. Anime)"),
+        "f_price" to arrayOf("Бағасы, ₸ *", "Цена, ₸ *", "Price, ₸ *"),
+        "f_description" to arrayOf("Сипаттама", "Описание", "Description"),
+        "f_photo" to arrayOf("Сурет сілтемесі", "Ссылка на фото", "Photo URL"),
+        "f_phone" to arrayOf("Сатушының телефоны", "Телефон продавца", "Seller phone"),
+        "f_email" to arrayOf("Электрондық пошта", "Эл. почта", "Email"),
+        "f_address" to arrayOf("Мекенжай (картаға)", "Адрес (для карты)", "Address (for map)"),
+        "err_name" to arrayOf("Атауын жазыңыз", "Введите название", "Enter a name"),
+        "err_price" to arrayOf("Дұрыс баға жазыңыз", "Введите корректную цену", "Enter a valid price"),
+        "err_email" to arrayOf("Пошта дұрыс емес", "Неверная почта", "Invalid email"),
+        "cat_other" to arrayOf("Басқа", "Другое", "Other"),
+        // cart
+        "cart_empty" to arrayOf("Себет бос 🛒", "Корзина пуста 🛒", "Your cart is empty 🛒"),
+        "items_total" to arrayOf("Тауарлар: %d ₸", "Товары: %d ₸", "Items: %d ₸"),
+        "pickup" to arrayOf("🏪 Өзі алу", "🏪 Самовывоз", "🏪 Pickup"),
+        "delivery" to arrayOf("🚚 Жеткізу", "🚚 Доставка", "🚚 Delivery"),
+        "street_hint" to arrayOf("Көше, үй, пәтер", "Улица, дом, квартира", "Street, house, flat"),
+        "choose_district" to arrayOf("Ауданды таңдаңыз", "Выберите район", "Choose district"),
+        "address_label" to arrayOf("Мекенжай", "Адрес", "Address"),
+        "district_label" to arrayOf("Аудан", "Район", "District"),
+        "how_get" to arrayOf("Тапсырысты қалай аласыз", "Как получить заказ", "How to get the order"),
+        "payment_label" to arrayOf("Төлем", "Оплата", "Payment"),
+        "pay_now" to arrayOf("💳 Қазір төлеу (демо)", "💳 Оплатить сейчас (демо)", "💳 Pay now (demo)"),
+        "pay_pickup" to arrayOf("💵 Алған кезде", "💵 При получении", "💵 At pickup"),
+        "pay_delivery" to arrayOf("💵 Жеткізгенде", "💵 При доставке", "💵 On delivery"),
+        "place_order" to arrayOf("✅ Тапсырыс беру", "✅ Оформить заказ", "✅ Place order"),
+        "demo_note" to arrayOf(
+            "Демо: нақты ақша алынбайды. Нақты нұсқада төлем қызметі қосылады.",
+            "Демо: реальные деньги не списываются. В реальной версии подключается платёжный сервис.",
+            "Demo: no real money is charged. The payment service is connected in the real version."
+        ),
+        "choose_district_hint" to arrayOf("Құны мен уақытын көру үшін ауданды таңдаңыз.", "Выберите район, чтобы увидеть стоимость и время.", "Choose a district to see the fee and time."),
+        "delivery_info" to arrayOf("Шамамен %s км, жеткізу уақыты шамамен %d мин", "Примерно %s км, время доставки около %d мин", "About %s km away, delivery time about %d min"),
+        "delivery_fee" to arrayOf("Жеткізу құны: %d ₸", "Стоимость доставки: %d ₸", "Delivery fee: %d ₸"),
+        "total_pay" to arrayOf("Төлейтін сома: %d ₸", "Итого к оплате: %d ₸", "Total to pay: %d ₸"),
+        "enter_address" to arrayOf("Мекенжайды жазыңыз", "Введите адрес", "Enter the address"),
+        "order_placed" to arrayOf("Тапсырыс қабылданды!", "Заказ оформлен!", "Order placed!"),
+        "added_to_cart" to arrayOf("Себетке қосылды", "Добавлено в корзину", "Added to cart"),
+        // orders
+        "no_orders" to arrayOf("Тапсырыстар әлі жоқ. Себетке тауар салып, тапсырыс беріңіз.", "Заказов пока нет. Добавьте товары в корзину и оформите заказ.", "No orders yet. Add products to the cart and place an order."),
+        "order_number" to arrayOf("Тапсырыс №%d", "Заказ №%d", "Order #%d"),
+        "order_total" to arrayOf("Жиыны: %d ₸", "Итого: %d ₸", "Total: %d ₸"),
+        "order_delivery" to arrayOf("%s km, шамамен %d мин, жеткізу %d ₸", "%s km, около %d мин, доставка %d ₸", "%s km, about %d min, fee %d ₸"),
+        "order_pickup_addr" to arrayOf("🏪 Өзі алу: %s", "🏪 Самовывоз: %s", "🏪 Pickup: %s"),
+        "paid_demo" to arrayOf("✅ Төленді (демо, нақты төлем жоқ)", "✅ Оплачено (демо, без реального списания)", "✅ Paid (demo, no real charge)"),
+        "show_qr" to arrayOf("📱 QR-кодты көрсету", "📱 Показать QR-код", "📱 Show order QR code"),
+        "order_code_title" to arrayOf("Тапсырыс коды", "Код заказа", "Order code"),
+        "qr_courier" to arrayOf("Бұл кодты курьерге көрсетіңіз.", "Покажите этот код курьеру.", "Show this code to the courier."),
+        "qr_seller" to arrayOf("Бұл кодты сатушыға көрсетіңіз.", "Покажите этот код продавцу.", "Show this code to the seller."),
+        // about
+        "about_text" to arrayOf(
+            "Pop-culture сүйетіндерге арналған дүкен: манга, комикс, аниме, фильм, видеоойын және кітап.",
+            "Магазин для фанатов pop-culture: манга, комиксы, аниме, фильмы, видеоигры и книги.",
+            "A shop for pop-culture fans: manga, comics, anime, movies, video games and books."
+        ),
+        "dark_mode" to arrayOf("🌙 Қараңғы режим", "🌙 Тёмная тема", "🌙 Dark mode"),
+        "language" to arrayOf("🌐 Тіл", "🌐 Язык", "🌐 Language"),
+        "contact" to arrayOf("Байланыс", "Контакты", "Contact"),
+        "hide_contacts" to arrayOf("🙈 Контактілерді жасыру", "🙈 Скрыть контакты", "🙈 Hide contacts"),
+        "show_contacts" to arrayOf("📇 Контактілерді көрсету", "📇 Показать контакты", "📇 Show contacts"),
+        "call_shop" to arrayOf("📞 Дүкенге қоңырау", "📞 Позвонить в магазин", "📞 Call the shop"),
+        "write_us" to arrayOf("✉️ Бізге жазу", "✉️ Написать нам", "✉️ Write to us"),
+        "show_map" to arrayOf("📍 Картада көрсету", "📍 Показать на карте", "📍 Show on map"),
+        // product detail
+        "phone_label" to arrayOf("Телефон", "Телефон", "Phone"),
+        "email_label" to arrayOf("Пошта", "Почта", "Email"),
+        "address_info" to arrayOf("Мекенжай", "Адрес", "Address"),
+        "description" to arrayOf("Сипаттама", "Описание", "Description"),
+        "contact_section" to arrayOf("Байланыс", "Контакты", "Contact"),
+        "in_cart" to arrayOf("Себетте: %d", "В корзине: %d", "In cart: %d"),
+        "in_favorites" to arrayOf("♥ Таңдаулыларда", "♥ В избранном", "♥ In favorites"),
+        "add_favorites" to arrayOf("♡ Таңдаулыларға қосу", "♡ В избранное", "♡ Add to favorites"),
+        "add_to_cart" to arrayOf("🛒 Себетке қосу", "🛒 В корзину", "🛒 Add to cart"),
+        "call_seller" to arrayOf("📞 Сатушыға қоңырау", "📞 Позвонить продавцу", "📞 Call seller"),
+        "send_email" to arrayOf("✉️ Хат жіберу", "✉️ Написать письмо", "✉️ Send email"),
+        "email_subject" to arrayOf("Сұрақ: %s", "Вопрос: %s", "Question about: %s"),
+        "search_web" to arrayOf("🌐 Интернеттен іздеу", "🌐 Искать в интернете", "🌐 Search on web"),
+        "share" to arrayOf("🔗 Бөлісу", "🔗 Поделиться", "🔗 Share"),
+        "share_title" to arrayOf("Бөлісу", "Поделиться", "Share")
+    )
+}
+
+// Shortcut for Lang.t
+fun tr(key: String, vararg args: Any): String = Lang.t(key, *args)
 
 // ===================== SETTINGS (dark mode, saved to the phone) =====================
 
@@ -413,7 +565,7 @@ fun safeStart(ctx: Context, i: Intent) {
         ctx.startActivity(i)
     } catch (e: ActivityNotFoundException) {
         Log.e(LOG_TAG, "No app found for this action", e)
-        Toast.makeText(ctx, "No app found for this action", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, tr("no_app"), Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -442,22 +594,22 @@ fun showProductForm(ctx: Context, existing: Product?, onSave: (Product) -> Unit)
         return edit
     }
 
-    val name = field("Name *", existing?.name.orEmpty())
-    val emoji = field("Emoji (e.g. 🦸)", existing?.emoji.orEmpty())
-    val category = field("Category (e.g. Anime)", existing?.category.orEmpty())
-    val price = field("Price, ₸ *", existing?.price?.toString().orEmpty(), InputType.TYPE_CLASS_NUMBER)
-    val description = field("Description", existing?.description.orEmpty())
-    val photo = field("Photo URL", existing?.imageUrl.orEmpty(), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
-    val phone = field("Seller phone", existing?.phone ?: Shop.PHONE, InputType.TYPE_CLASS_PHONE)
-    val email = field("Email", existing?.email ?: Shop.EMAIL, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
-    val address = field("Address (for map)", existing?.address ?: Shop.ADDRESS)
+    val name = field(tr("f_name"), existing?.name.orEmpty())
+    val emoji = field(tr("f_emoji"), existing?.emoji.orEmpty())
+    val category = field(tr("f_category"), existing?.category.orEmpty())
+    val price = field(tr("f_price"), existing?.price?.toString().orEmpty(), InputType.TYPE_CLASS_NUMBER)
+    val description = field(tr("f_description"), existing?.description.orEmpty())
+    val photo = field(tr("f_photo"), existing?.imageUrl.orEmpty(), InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
+    val phone = field(tr("f_phone"), existing?.phone ?: Shop.PHONE, InputType.TYPE_CLASS_PHONE)
+    val email = field(tr("f_email"), existing?.email ?: Shop.EMAIL, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+    val address = field(tr("f_address"), existing?.address ?: Shop.ADDRESS)
 
     val scroll = ScrollView(ctx).apply { addView(column) }
     val dialog = AlertDialog.Builder(ctx)
-        .setTitle(if (existing == null) "New product" else "Edit product")
+        .setTitle(if (existing == null) tr("form_new") else tr("form_edit"))
         .setView(scroll)
-        .setPositiveButton("Save", null)
-        .setNegativeButton("Cancel", null)
+        .setPositiveButton(tr("save"), null)
+        .setNegativeButton(tr("cancel"), null)
         .create()
 
     dialog.setOnShowListener {
@@ -466,17 +618,17 @@ fun showProductForm(ctx: Context, existing: Product?, onSave: (Product) -> Unit)
             val p = price.text.toString().toIntOrNull()
             val e = email.text.toString().trim()
             var ok = true
-            if (n.isEmpty()) { name.error = "Enter a name"; ok = false }
-            if (p == null || p <= 0) { price.error = "Enter a valid price"; ok = false }
+            if (n.isEmpty()) { name.error = tr("err_name"); ok = false }
+            if (p == null || p <= 0) { price.error = tr("err_price"); ok = false }
             if (e.isNotEmpty() && !Patterns.EMAIL_ADDRESS.matcher(e).matches()) {
-                email.error = "Invalid email"; ok = false
+                email.error = tr("err_email"); ok = false
             }
             if (ok) {
                 onSave(
                     Product(
                         id = existing?.id ?: 0L,
                         name = n,
-                        category = category.text.toString().trim().ifEmpty { "Other" },
+                        category = category.text.toString().trim().ifEmpty { tr("cat_other") },
                         price = p ?: 0,
                         description = description.text.toString().trim(),
                         emoji = emoji.text.toString().trim().ifEmpty { "🎁" },
@@ -495,11 +647,14 @@ fun showProductForm(ctx: Context, existing: Product?, onSave: (Product) -> Unit)
 
 // ===================== TABS =====================
 
-enum class Tab(val id: Int, val title: String, val icon: Int) {
-    CATALOG(1, "Catalog", android.R.drawable.ic_menu_gallery),
-    CART(2, "Cart", android.R.drawable.ic_menu_agenda),
-    ORDERS(3, "Orders", android.R.drawable.ic_menu_today),
-    ABOUT(4, "About", android.R.drawable.ic_menu_info_details)
+enum class Tab(val id: Int, private val titleKey: String, val icon: Int) {
+    CATALOG(1, "tab_catalog", android.R.drawable.ic_menu_gallery),
+    CART(2, "tab_cart", android.R.drawable.ic_menu_agenda),
+    ORDERS(3, "tab_orders", android.R.drawable.ic_menu_today),
+    ABOUT(4, "tab_about", android.R.drawable.ic_menu_info_details);
+
+    // Tab name in the current language
+    fun label(): String = tr(titleKey)
 }
 
 // ===================== MAIN ACTIVITY =====================
@@ -519,6 +674,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         Log.d(LOG_TAG, "MainActivity onCreate")
 
+        Lang.init(this)
         Repo.init(this)
         wide = resources.configuration.smallestScreenWidthDp >= 600
         currentTab = Tab.values().firstOrNull { it.id == savedInstanceState?.getInt(KEY_TAB) } ?: Tab.CATALOG
@@ -554,12 +710,12 @@ class MainActivity : AppCompatActivity() {
     private fun buildUi(): View {
         toolbar = MaterialToolbar(this).apply {
             id = View.generateViewId()
-            title = currentTab.title
+            title = currentTab.label()
         }
 
         val mainHolder = FrameLayout(this).apply { id = MAIN_CONTAINER_ID }
 
-        detailPlaceholder = tv("Select a product", 16f, color = textSecondary()).apply { gravity = Gravity.CENTER }
+        detailPlaceholder = tv(tr("select_product"), 16f, color = textSecondary()).apply { gravity = Gravity.CENTER }
         detailHolder = FrameLayout(this).apply {
             id = DETAIL_CONTAINER_ID
             addView(detailPlaceholder, FrameLayout.LayoutParams(MATCH, MATCH))
@@ -574,7 +730,7 @@ class MainActivity : AppCompatActivity() {
 
         bottomNav = BottomNavigationView(this).apply {
             id = View.generateViewId()
-            Tab.values().forEach { tab -> menu.add(Menu.NONE, tab.id, tab.id, tab.title).setIcon(tab.icon) }
+            Tab.values().forEach { tab -> menu.add(Menu.NONE, tab.id, tab.id, tab.label()).setIcon(tab.icon) }
             setOnItemSelectedListener { item ->
                 if (!syncingNav) showTab(Tab.values().first { it.id == item.itemId })
                 true
@@ -618,7 +774,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun syncNav() {
-        toolbar.title = currentTab.title
+        toolbar.title = currentTab.label()
         if (bottomNav.selectedItemId != currentTab.id) {
             syncingNav = true
             bottomNav.selectedItemId = currentTab.id
@@ -673,13 +829,14 @@ class DetailActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         Log.d(LOG_TAG, "DetailActivity onCreate")
 
+        Lang.init(this)
         Repo.init(this)
         val productId = intent.getLongExtra(EXTRA_ID, 0L)
         val product = Repo.find(productId)
 
         val host = FrameLayout(this).apply { this.id = DETAIL_HOST_ID }
         val toolbar = MaterialToolbar(this).apply {
-            title = product?.name ?: "Product"
+            title = product?.name ?: tr("product_title")
             setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
             setNavigationOnClickListener { finish() }
         }
@@ -691,7 +848,7 @@ class DetailActivity : AppCompatActivity() {
         setContentView(root)
 
         if (product == null) {
-            host.addView(tv("Product not found", 16f).apply { setPadding(dp(20), dp(20), dp(20), dp(20)) })
+            host.addView(tv(tr("product_not_found"), 16f).apply { setPadding(dp(20), dp(20), dp(20), dp(20)) })
         } else if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
                 .add(DETAIL_HOST_ID, ProductDetailFragment.newInstance(productId))
@@ -733,7 +890,7 @@ class CatalogFragment : Fragment() {
         )
 
         val search = EditText(ctx).apply {
-            hint = "🔍 Search"
+            hint = tr("search_hint")
             setSingleLine(true)
             setText(query)
             doAfterTextChanged {
@@ -747,7 +904,7 @@ class CatalogFragment : Fragment() {
             refresh()
         }
 
-        emptyText = ctx.tv("No products found", color = ctx.textSecondary()).apply {
+        emptyText = ctx.tv(tr("no_products"), color = ctx.textSecondary()).apply {
             gravity = Gravity.CENTER
             setPadding(0, ctx.dp(24), 0, ctx.dp(24))
         }
@@ -805,8 +962,8 @@ class CatalogFragment : Fragment() {
                     (!favoritesOnly || p.id in Cart.favorites)
         }
         productAdapter.notifyDataSetChanged()
-        favButton.text = if (favoritesOnly) "♥ Showing favorites (tap to show all)" else "♡ Show favorites (${Cart.favorites.size})"
-        emptyText.text = if (favoritesOnly) "No favorites yet. Tap ♡ on a product to add it." else "No products found"
+        favButton.text = if (favoritesOnly) tr("fav_showing") else tr("fav_show", Cart.favorites.size)
+        emptyText.text = if (favoritesOnly) tr("no_favorites") else tr("no_products")
         emptyText.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
     }
 
@@ -814,7 +971,7 @@ class CatalogFragment : Fragment() {
         val ctx = requireContext()
         AlertDialog.Builder(ctx)
             .setTitle(p.name)
-            .setItems(arrayOf("✏️ Edit", "🗑 Delete")) { _, which ->
+            .setItems(arrayOf(tr("menu_edit"), tr("menu_delete"))) { _, which ->
                 if (which == 0) {
                     showProductForm(ctx, p) { updated ->
                         Repo.save(updated)
@@ -957,7 +1114,7 @@ class CartFragment : Fragment() {
             refreshCart()
         }
         totalText = ctx.tv("", 18f, bold = true)
-        emptyText = ctx.tv("Your cart is empty 🛒", color = ctx.textSecondary()).apply { gravity = Gravity.CENTER }
+        emptyText = ctx.tv(tr("cart_empty"), color = ctx.textSecondary()).apply { gravity = Gravity.CENTER }
         summaryText = ctx.tv("", 16f)
 
         val listView = ListView(ctx).apply {
@@ -968,16 +1125,16 @@ class CartFragment : Fragment() {
         // Pickup or delivery
         modeGroup = RadioGroup(ctx).apply {
             orientation = RadioGroup.HORIZONTAL
-            addView(RadioButton(ctx).apply { id = pickupId; text = "🏪 Pickup" })
-            addView(RadioButton(ctx).apply { id = deliveryId; text = "🚚 Delivery" })
+            addView(RadioButton(ctx).apply { id = pickupId; text = tr("pickup") })
+            addView(RadioButton(ctx).apply { id = deliveryId; text = tr("delivery") })
         }
 
         addressEdit = EditText(ctx).apply {
-            hint = "Street, house, flat"
+            hint = tr("street_hint")
             setSingleLine(true)
         }
 
-        val districtNames = listOf("Choose district") + Delivery.districts.keys
+        val districtNames = listOf(tr("choose_district")) + Delivery.districts.keys
         districtSpinner = Spinner(ctx).apply {
             adapter = ArrayAdapter(ctx, android.R.layout.simple_spinner_item, districtNames)
             onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -988,34 +1145,30 @@ class CartFragment : Fragment() {
 
         deliveryBox = ctx.column().apply {
             visibility = View.GONE
-            addView(ctx.tv("Address", bold = true), ctx.lp(top = 8))
+            addView(ctx.tv(tr("address_label"), bold = true), ctx.lp(top = 8))
             addView(addressEdit, ctx.lp(h = WRAP, top = 4))
-            addView(ctx.tv("District", bold = true), ctx.lp(top = 8))
+            addView(ctx.tv(tr("district_label"), bold = true), ctx.lp(top = 8))
             addView(districtSpinner, ctx.lp(h = WRAP, top = 4))
         }
 
         // Payment: now or at pickup / on delivery
-        laterRadio = RadioButton(ctx).apply { id = laterId; text = "💵 At pickup" }
+        laterRadio = RadioButton(ctx).apply { id = laterId; text = tr("pay_pickup") }
         payGroup = RadioGroup(ctx).apply {
             orientation = RadioGroup.HORIZONTAL
-            addView(RadioButton(ctx).apply { id = payNowId; text = "💳 Pay now (demo)" })
+            addView(RadioButton(ctx).apply { id = payNowId; text = tr("pay_now") })
             addView(laterRadio)
         }
         payGroup.check(payNowId)
 
-        placeButton = ctx.btn("✅ Place order") { placeOrder() }
-        val note = ctx.tv(
-            "Demo: no real money is charged. The payment service is connected in the real version.",
-            12f,
-            color = ctx.textSecondary()
-        )
+        placeButton = ctx.btn(tr("place_order")) { placeOrder() }
+        val note = ctx.tv(tr("demo_note"), 12f, color = ctx.textSecondary())
 
         val form = ctx.column().apply {
             setPadding(0, ctx.dp(8), 0, ctx.dp(24))
-            addView(ctx.tv("How to get the order", 16f, bold = true), ctx.lp(top = 8))
+            addView(ctx.tv(tr("how_get"), 16f, bold = true), ctx.lp(top = 8))
             addView(modeGroup, ctx.lp(h = WRAP, top = 4))
             addView(deliveryBox, ctx.lp(h = WRAP))
-            addView(ctx.tv("Payment", 16f, bold = true), ctx.lp(top = 16))
+            addView(ctx.tv(tr("payment_label"), 16f, bold = true), ctx.lp(top = 16))
             addView(payGroup, ctx.lp(h = WRAP, top = 4))
             addView(summaryText, ctx.lp(h = WRAP, top = 16))
             addView(placeButton, ctx.lp(h = WRAP, top = 12))
@@ -1046,7 +1199,7 @@ class CartFragment : Fragment() {
     private fun onModeChanged() {
         val delivery = modeGroup.checkedRadioButtonId == deliveryId
         deliveryBox.visibility = if (delivery) View.VISIBLE else View.GONE
-        laterRadio.text = if (delivery) "💵 On delivery" else "💵 At pickup"
+        laterRadio.text = if (delivery) tr("pay_delivery") else tr("pay_pickup")
         refreshSummary()
     }
 
@@ -1059,7 +1212,7 @@ class CartFragment : Fragment() {
         }
         listAdapter.notifyDataSetChanged()
         emptyText.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
-        totalText.text = "Items: ${Cart.total(rows.map { it.product })} ₸"
+        totalText.text = tr("items_total", Cart.total(rows.map { it.product }))
         placeButton.isEnabled = rows.isNotEmpty()
         refreshSummary()
     }
@@ -1069,19 +1222,19 @@ class CartFragment : Fragment() {
         val items = Cart.total(rows.map { it.product })
         val delivery = modeGroup.checkedRadioButtonId == deliveryId
         var fee = 0
-        val text = StringBuilder("Items: $items ₸")
+        val text = StringBuilder(tr("items_total", items))
         if (delivery) {
             val district = selectedDistrict()
             if (district == null) {
-                text.append("\nChoose a district to see the fee and time.")
+                text.append("\n").append(tr("choose_district_hint"))
             } else {
                 val km = Delivery.districts[district] ?: 0.0
                 fee = Delivery.fee(km)
-                text.append("\nAbout $km km away, delivery time about ${Delivery.minutes(km)} min")
-                text.append("\nDelivery fee: $fee ₸")
+                text.append("\n").append(tr("delivery_info", km, Delivery.minutes(km)))
+                text.append("\n").append(tr("delivery_fee", fee))
             }
         }
-        text.append("\nTotal to pay: ${items + fee} ₸")
+        text.append("\n").append(tr("total_pay", items + fee))
         summaryText.text = text.toString()
     }
 
@@ -1098,11 +1251,11 @@ class CartFragment : Fragment() {
 
         if (delivery) {
             if (address.isEmpty()) {
-                addressEdit.error = "Enter the address"
+                addressEdit.error = tr("enter_address")
                 return
             }
             if (district == null) {
-                Toast.makeText(ctx, "Choose a district", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, tr("choose_district"), Toast.LENGTH_SHORT).show()
                 return
             }
         }
@@ -1118,7 +1271,7 @@ class CartFragment : Fragment() {
         Cart.quantities.clear()
         addressEdit.setText("")
         districtSpinner.setSelection(0)
-        Toast.makeText(ctx, "Order placed!", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, tr("order_placed"), Toast.LENGTH_SHORT).show()
         (activity as? MainActivity)?.showTab(Tab.ORDERS)
     }
 }
@@ -1180,7 +1333,7 @@ class OrdersFragment : Fragment() {
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val ctx = requireContext()
-        emptyText = ctx.tv("No orders yet. Add products to the cart and place an order.", color = ctx.textSecondary())
+        emptyText = ctx.tv(tr("no_orders"), color = ctx.textSecondary())
         list = ctx.column()
         val scroll = ScrollView(ctx).apply { addView(list) }
         return ctx.column().apply {
@@ -1208,22 +1361,22 @@ class OrdersFragment : Fragment() {
     private fun orderCard(ctx: Context, o: Order): View {
         val body = ctx.column().apply {
             setPadding(ctx.dp(16), ctx.dp(16), ctx.dp(16), ctx.dp(16))
-            addView(ctx.tv("Order #${o.id}", 18f, bold = true))
+            addView(ctx.tv(tr("order_number", o.id), 18f, bold = true))
             o.lines.forEach { addView(ctx.tv("${it.qty} × ${it.name}"), ctx.lp(top = 2)) }
-            addView(ctx.tv("Total: ${o.total} ₸", 16f, bold = true, color = ctx.accentColor()), ctx.lp(top = 6))
+            addView(ctx.tv(tr("order_total", o.total), 16f, bold = true, color = ctx.accentColor()), ctx.lp(top = 6))
             if (o.delivery) {
                 addView(ctx.tv("🚚 ${o.address} (${o.district})"), ctx.lp(top = 6))
-                addView(ctx.tv("${o.distanceKm} km, about ${o.etaMinutes} min, fee ${o.deliveryFee} ₸"))
+                addView(ctx.tv(tr("order_delivery", o.distanceKm, o.etaMinutes, o.deliveryFee)))
             } else {
-                addView(ctx.tv("🏪 Pickup: ${Shop.ADDRESS}"), ctx.lp(top = 6))
+                addView(ctx.tv(tr("order_pickup_addr", Shop.ADDRESS)), ctx.lp(top = 6))
             }
             val paymentText = when {
-                o.payNow -> "✅ Paid (demo, no real charge)"
-                o.delivery -> "💵 Pay on delivery"
-                else -> "💵 Pay at pickup"
+                o.payNow -> tr("paid_demo")
+                o.delivery -> tr("pay_delivery")
+                else -> tr("pay_pickup")
             }
             addView(ctx.tv(paymentText), ctx.lp(top = 6))
-            addView(ctx.btn("📱 Show order QR code", outlined = true) { showQr(ctx, o) }, ctx.lp(h = WRAP, top = 8))
+            addView(ctx.btn(tr("show_qr"), outlined = true) { showQr(ctx, o) }, ctx.lp(h = WRAP, top = 8))
         }
         return MaterialCardView(ctx).apply {
             radius = ctx.dp(16).toFloat()
@@ -1239,19 +1392,19 @@ class OrdersFragment : Fragment() {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(ctx.dp(20), ctx.dp(16), ctx.dp(20), ctx.dp(8))
             addView(image, LinearLayout.LayoutParams(ctx.dp(240), ctx.dp(240)))
-            addView(ctx.tv("Order #${o.id}", 16f, bold = true).apply { gravity = Gravity.CENTER }, ctx.lp(top = 8))
-            val hint = if (o.delivery) "Show this code to the courier." else "Show this code to the seller."
+            addView(ctx.tv(tr("order_number", o.id), 16f, bold = true).apply { gravity = Gravity.CENTER }, ctx.lp(top = 8))
+            val hint = if (o.delivery) tr("qr_courier") else tr("qr_seller")
             addView(ctx.tv(hint).apply { gravity = Gravity.CENTER }, ctx.lp(top = 4))
         }
         AlertDialog.Builder(ctx)
-            .setTitle("Order code")
+            .setTitle(tr("order_code_title"))
             .setView(column)
-            .setPositiveButton("Close", null)
+            .setPositiveButton(tr("close"), null)
             .show()
     }
 }
 
-// ===================== ABOUT FRAGMENT (dark mode + nested Fragment) =====================
+// ===================== ABOUT FRAGMENT (dark mode, language, nested Fragment) =====================
 
 class AboutFragment : Fragment() {
     private val contactsTag = "contacts"
@@ -1262,13 +1415,34 @@ class AboutFragment : Fragment() {
         val ctx = requireContext()
 
         val darkSwitch = SwitchCompat(ctx).apply {
-            text = "🌙 Dark mode"
+            text = tr("dark_mode")
             isChecked = AppSettings.isDark(ctx)
             setOnCheckedChangeListener { _, checked -> AppSettings.setDark(ctx, checked) }
         }
 
+        // Language choice: the activity is recreated so every screen shows the new language
+        val langGroup = RadioGroup(ctx).apply {
+            orientation = RadioGroup.HORIZONTAL
+            val options = listOf("kk" to "Қазақша", "ru" to "Русский", "en" to "English")
+            options.forEachIndexed { index, (code, label) ->
+                addView(RadioButton(ctx).apply {
+                    id = View.generateViewId()
+                    text = label
+                    tag = code
+                    isChecked = Lang.code == code
+                })
+            }
+        }
+        langGroup.setOnCheckedChangeListener { group, checkedId ->
+            val code = group.findViewById<RadioButton>(checkedId)?.tag as? String ?: return@setOnCheckedChangeListener
+            if (code != Lang.code) {
+                Lang.set(ctx, code)
+                activity?.recreate()
+            }
+        }
+
         val hasContacts = childFragmentManager.findFragmentByTag(contactsTag) != null
-        toggleBtn = ctx.btn(if (hasContacts) "🙈 Hide contacts" else "📇 Show contacts", outlined = true) {
+        toggleBtn = ctx.btn(if (hasContacts) tr("hide_contacts") else tr("show_contacts"), outlined = true) {
             toggleContacts()
         }
 
@@ -1277,12 +1451,11 @@ class AboutFragment : Fragment() {
         val content = ctx.column().apply {
             setPadding(ctx.dp(20), ctx.dp(20), ctx.dp(20), ctx.dp(20))
             addView(ctx.tv("🎲 GeekShop", 26f, bold = true))
-            addView(
-                ctx.tv("A shop for pop-culture fans: manga, comics, anime, movies, video games and books.", color = ctx.textSecondary()),
-                ctx.lp(top = 8)
-            )
+            addView(ctx.tv(tr("about_text"), color = ctx.textSecondary()), ctx.lp(top = 8))
             addView(darkSwitch, ctx.lp(h = WRAP, top = 16))
-            addView(ctx.tv("Contact", 18f, bold = true), ctx.lp(top = 24))
+            addView(ctx.tv(tr("language"), 16f, bold = true), ctx.lp(top = 16))
+            addView(langGroup, ctx.lp(h = WRAP, top = 4))
+            addView(ctx.tv(tr("contact"), 18f, bold = true), ctx.lp(top = 24))
             addView(toggleBtn, ctx.lp(h = WRAP, top = 8))
             addView(contactsHolder, ctx.lp(h = WRAP, top = 8))
         }
@@ -1295,10 +1468,10 @@ class AboutFragment : Fragment() {
         val existing = fm.findFragmentByTag(contactsTag)
         if (existing == null) {
             fm.beginTransaction().add(contactsHolderId, ContactsFragment(), contactsTag).commit()
-            toggleBtn.text = "🙈 Hide contacts"
+            toggleBtn.text = tr("hide_contacts")
         } else {
             fm.beginTransaction().remove(existing).commit()
-            toggleBtn.text = "📇 Show contacts"
+            toggleBtn.text = tr("show_contacts")
         }
     }
 }
@@ -1308,13 +1481,13 @@ class ContactsFragment : Fragment() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val ctx = requireContext()
         return ctx.column().apply {
-            addView(ctx.btn("📞 Call the shop", outlined = true) {
+            addView(ctx.btn(tr("call_shop"), outlined = true) {
                 safeStart(ctx, Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Shop.PHONE}")))
             }, ctx.lp(h = WRAP, top = 4))
-            addView(ctx.btn("✉️ Write to us", outlined = true) {
+            addView(ctx.btn(tr("write_us"), outlined = true) {
                 safeStart(ctx, Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${Shop.EMAIL}")))
             }, ctx.lp(h = WRAP, top = 8))
-            addView(ctx.btn("📍 Show on map", outlined = true) {
+            addView(ctx.btn(tr("show_map"), outlined = true) {
                 safeStart(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(Shop.ADDRESS)}")))
             }, ctx.lp(h = WRAP, top = 8))
         }
@@ -1342,7 +1515,7 @@ class ProductDetailFragment : Fragment() {
 
         val p = Repo.find(productId)
         if (p == null) {
-            scroll.addView(ctx.tv("Product not found").apply { setPadding(ctx.dp(20), ctx.dp(20), ctx.dp(20), ctx.dp(20)) })
+            scroll.addView(ctx.tv(tr("product_not_found")).apply { setPadding(ctx.dp(20), ctx.dp(20), ctx.dp(20), ctx.dp(20)) })
             return scroll
         }
 
@@ -1366,29 +1539,29 @@ class ProductDetailFragment : Fragment() {
         favButton = favBtn
 
         val actions: List<Pair<String, () -> Unit>> = listOf(
-            "📞 Call seller" to {
+            tr("call_seller") to {
                 safeStart(ctx, Intent(Intent.ACTION_DIAL, Uri.parse("tel:${p.phone}")))
             },
-            "✉️ Send email" to {
+            tr("send_email") to {
                 safeStart(
                     ctx,
                     Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${p.email}"))
-                        .putExtra(Intent.EXTRA_SUBJECT, "Question about: ${p.name}")
+                        .putExtra(Intent.EXTRA_SUBJECT, tr("email_subject", p.name))
                 )
             },
-            "📍 Show on map" to {
+            tr("show_map") to {
                 safeStart(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=${Uri.encode(p.address)}")))
             },
-            "🌐 Search on web" to {
+            tr("search_web") to {
                 safeStart(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=${Uri.encode(p.name)}")))
             },
-            "🔗 Share" to {
+            tr("share") to {
                 safeStart(
                     ctx,
                     Intent.createChooser(
                         Intent(Intent.ACTION_SEND).setType("text/plain")
                             .putExtra(Intent.EXTRA_TEXT, "${p.name} — ${p.price} ₸"),
-                        "Share"
+                        tr("share_title")
                     )
                 )
             }
@@ -1400,16 +1573,16 @@ class ProductDetailFragment : Fragment() {
             addView(ctx.tv(p.name, 24f, bold = true), ctx.lp(top = 16))
             addView(ctx.tv(p.category, color = ctx.textSecondary()))
             addView(ctx.tv("${p.price} ₸", 22f, bold = true, color = ctx.accentColor()))
-            addView(ctx.tv("Description", 16f, bold = true), ctx.lp(top = 16))
+            addView(ctx.tv(tr("description"), 16f, bold = true), ctx.lp(top = 16))
             addView(ctx.tv(p.description, 16f), ctx.lp(top = 4))
-            addView(ctx.tv("Contact", 16f, bold = true), ctx.lp(top = 16))
-            addView(infoRow(ctx, "Phone", p.phone), ctx.lp(h = WRAP, top = 4))
-            addView(infoRow(ctx, "Email", p.email), ctx.lp(h = WRAP, top = 4))
-            addView(infoRow(ctx, "Address", p.address), ctx.lp(h = WRAP, top = 4))
+            addView(ctx.tv(tr("contact_section"), 16f, bold = true), ctx.lp(top = 16))
+            addView(infoRow(ctx, tr("phone_label"), p.phone), ctx.lp(h = WRAP, top = 4))
+            addView(infoRow(ctx, tr("email_label"), p.email), ctx.lp(h = WRAP, top = 4))
+            addView(infoRow(ctx, tr("address_info"), p.address), ctx.lp(h = WRAP, top = 4))
             addView(countView, ctx.lp(h = WRAP, top = 16))
-            addView(ctx.btn("🛒 Add to cart") {
+            addView(ctx.btn(tr("add_to_cart")) {
                 Cart.add(p.id)
-                Toast.makeText(ctx, "Added to cart", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, tr("added_to_cart"), Toast.LENGTH_SHORT).show()
                 refreshInfo()
             }, ctx.lp(h = WRAP, top = 8))
             addView(favBtn, ctx.lp(h = WRAP, top = 8))
@@ -1434,8 +1607,8 @@ class ProductDetailFragment : Fragment() {
     }
 
     private fun refreshInfo() {
-        cartCount?.text = "In cart: ${Cart.quantities[productId] ?: 0}"
-        favButton?.text = if (productId in Cart.favorites) "♥ In favorites" else "♡ Add to favorites"
+        cartCount?.text = tr("in_cart", Cart.quantities[productId] ?: 0)
+        favButton?.text = if (productId in Cart.favorites) tr("in_favorites") else tr("add_favorites")
     }
 
     private fun infoRow(ctx: Context, label: String, value: String): LinearLayout =
